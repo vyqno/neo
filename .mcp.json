@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "ens-cli": {
+      "type": "stdio",
+      "command": "ens",
+      "args": [
+        "--mcp"
+      ],
+      "env": {}
+    }
+  }
+}
