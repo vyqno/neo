@@ -1,0 +1,7 @@
+{
+  "name": "neo.vyqno.eth",
+  "rpc": ["https://ethereum-sepolia-rpc.publicnode.com", "https://sepolia.drpc.org"],
+  "recordKeys": ["description", "agent-context", "com.github", "com.twitter", "com.instagram", "hedera.account", "hedera.ledger"],
+  "spawner": null,
+  "registry": "0xAf6e4c526e8eDB8Aa522548D9c7b69EDBb187e8A"
+}

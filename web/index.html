@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neo</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 620px; margin: 48px auto; padding: 0 20px; }
+  h1 { margin-bottom: 0; }
+  h2 { margin-top: 36px; font-size: 18px; }
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; }
+  dt { opacity: .65; }
+  dd { margin: 0; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<h1 id="name">Neo</h1>
+<p id="tagline">Reading from ENS...</p>
+
+<h2>Records, read live from Sepolia</h2>
+<dl id="records"></dl>
+
+<h2>Pulse</h2>
+<p id="pulse">Reading...</p>
+
+<h2>Crew</h2>
+<p id="crew">Not yet: the spawner is not deployed.</p>
+
+<h2>Money</h2>
+<p>Hedera testnet.
+<a href="https://hashscan.io/testnet/account/0.0.11729841">Account</a> and
+<a href="https://hashscan.io/testnet/topic/0.0.11729847">public log of payments and refusals</a>.
+No buyer has paid Neo yet.</p>
+
+<script type="module">
+import { createPublicClient, fallback, http, keccak256, toBytes, parseAbi } from 'https://esm.sh/viem@2.38.0';
+import { sepolia } from 'https://esm.sh/viem@2.38.0/chains';
+import { normalize } from 'https://esm.sh/viem@2.38.0/ens';
+
+const $ = (id) => document.getElementById(id);
+const registryAbi = parseAbi(['function getExpiry(uint256 anyId) view returns (uint64)']);
+const spawnerAbi = parseAbi(['function liveCount() view returns (uint256)']);
+
+function row(label, value) {
+  const term = document.createElement('dt');
+  const detail = document.createElement('dd');
+  term.textContent = label;
+  detail.textContent = value;
+  $('records').append(term, detail);
+}
+
+async function showRecords(client, config) {
+  const name = normalize(config.name);
+  const values = await Promise.all(config.recordKeys.map((key) => client.getEnsText({ name, key })));
+  config.recordKeys.forEach((key, i) => row(key, values[i] ?? 'not set'));
+  $('tagline').textContent = values[config.recordKeys.indexOf('description')] ?? '';
+}
+
+async function showPulse(client, config) {
+  const expiry = await client.readContract({
+    address: config.registry, abi: registryAbi, functionName: 'getExpiry',
+    args: [BigInt(keccak256(toBytes('alive')))],
+  });
+  const secondsLeft = Number(expiry) - Math.floor(Date.now() / 1000);
+  $('pulse').textContent = expiry === 0n ? 'Not yet: no pulse has been created.'
+    : secondsLeft > 0 ? `Alive for ${Math.floor(secondsLeft / 60)} more minutes.` : 'Expired.';
+}
+
+async function showCrew(client, config) {
+  if (!config.spawner) return;
+  const count = await client.readContract({ address: config.spawner, abi: spawnerAbi, functionName: 'liveCount' });
+  $('crew').textContent = `${count} worker(s) alive.`;
+}
+
+function failed(id) {
+  return (error) => { console.error(error); $(id).textContent = 'Could not read this from the chain.'; };
+}
+
+async function main() {
+  const config = await (await fetch('config.json', { cache: 'no-store' })).json();
+  $('name').textContent = config.name;
+  const client = createPublicClient({ chain: sepolia, transport: fallback(config.rpc.map((url) => http(url))) });
+  showRecords(client, config).catch(failed('tagline'));
+  showPulse(client, config).catch(failed('pulse'));
+  showCrew(client, config).catch(failed('crew'));
+}
+main().catch(failed('tagline'));
+</script>
+</body>
+</html>

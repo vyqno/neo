@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Neo: sign ENS setup (Sepolia)</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 640px; margin: 40px auto; padding: 0 16px; }
+  button { font: inherit; padding: 8px 14px; }
+  li { margin-bottom: 20px; }
+  code { font-size: 13px; word-break: break-all; }
+</style>
+</head>
+<body>
+<h1>Neo: ENS setup on Sepolia</h1>
+<p>Sign the steps in order with the owner wallet. Nothing sends ETH value.</p>
+<p><button id="connect">Connect wallet</button> <span id="status"></span></p>
+<ol id="steps"></ol>
+<script>
+const SEPOLIA = '0xaa36a7';
+const $ = (id) => document.getElementById(id);
+const rpc = (method, params = []) => window.ethereum.request({ method, params });
+let account = null;
+
+const say = (el, text) => { el.textContent = text; };
+
+async function ensureSepolia() {
+  if (await rpc('eth_chainId') !== SEPOLIA) {
+    await rpc('wallet_switchEthereumChain', [{ chainId: SEPOLIA }]);
+  }
+  if (await rpc('eth_chainId') !== SEPOLIA) throw new Error('Wallet is not on Sepolia');
+}
+
+async function waitFor(hash) {
+  for (;;) {
+    const receipt = await rpc('eth_getTransactionReceipt', [hash]);
+    if (receipt) return receipt;
+    await new Promise((done) => setTimeout(done, 3000));
+  }
+}
+
+async function send(step, from, out) {
+  say(out, 'Checking the wallet...');
+  if (!account) [account] = await rpc('eth_requestAccounts');
+  await ensureSepolia();
+  const [current] = await rpc('eth_accounts');
+  if (current.toLowerCase() !== from.toLowerCase()) throw new Error('Switch MetaMask to ' + from);
+  const tx = { from, to: step.to, data: step.data, value: '0x0' };
+  say(out, 'Test-running the transaction...');
+  await rpc('eth_call', [tx, 'latest']); // fail early if it would revert
+  say(out, 'Waiting for your confirmation. Open MetaMask if no window appeared.');
+  const hash = await rpc('eth_sendTransaction', [tx]);
+  say(out, 'Sent ' + hash + ', waiting...');
+  const receipt = await waitFor(hash);
+  say(out, (receipt.status === '0x1' ? 'Done ' : 'FAILED ') + hash);
+}
+
+async function main() {
+  const plan = await (await fetch('tx.json', { cache: 'no-store' })).json();
+  for (const step of plan.steps) {
+    const item = document.createElement('li');
+    const button = document.createElement('button');
+    const info = document.createElement('div');
+    const out = document.createElement('code');
+    button.textContent = step.title;
+    say(info, 'To contract ' + step.to);
+    button.onclick = async () => {
+      button.disabled = true;
+      try { await send(step, plan.from, out); }
+      catch (error) { say(out, 'Not sent: ' + (error.message || error)); button.disabled = false; }
+    };
+    item.append(button, info, out);
+    $('steps').append(item);
+  }
+  $('connect').onclick = async () => {
+    try {
+      if (!window.ethereum) throw new Error('No wallet found in this browser');
+      await rpc('eth_requestAccounts');
+      await ensureSepolia();
+      [account] = await rpc('eth_accounts');
+      say($('status'), account.toLowerCase() === plan.from.toLowerCase()
+        ? 'Connected as owner on Sepolia' : 'Switch MetaMask to ' + plan.from);
+    } catch (error) { say($('status'), error.message || String(error)); }
+  };
+}
+main().catch((error) => say($('status'), 'Could not load tx.json: ' + error.message));
+</script>
+</body>
+</html>
