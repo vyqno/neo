@@ -20,4 +20,4 @@ REGISTRATIONS = "[]"
 [[d1_databases]]
 binding = "DB"
 database_name = "neo-interactions"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "1ad727ca-ec5f-4323-b40a-a77a3b0995a6"
