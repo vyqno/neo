@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Neo: sign ENS setup (Sepolia)</title>
+<title>Neo: sign setup (Sepolia)</title>
 <style>
   body { font: 16px/1.5 system-ui, sans-serif; max-width: 640px; margin: 40px auto; padding: 0 16px; }
   button { font: inherit; padding: 8px 14px; }
@@ -20,6 +20,16 @@ const SEPOLIA = '0xaa36a7';
 const $ = (id) => document.getElementById(id);
 const rpc = (method, params = []) => window.ethereum.request({ method, params });
 let account = null;
+const PLAN = new URLSearchParams(location.search).get('plan') || 'tx.json';
+const STORE = 'neo-deployed:' + PLAN;
+const known = () => JSON.parse(localStorage.getItem(STORE) || '{}');
+const addressOf = (key) => {
+  const address = known()[key];
+  if (!address) throw new Error('Do the earlier deploy step first (' + key + ' is not known yet)');
+  return address;
+};
+const fillTo = (text) => text.replace(/^\{\{(\w+)\}\}$/, (_, key) => addressOf(key));
+const fillData = (text) => text.replace(/\{\{(\w+)\}\}/g, (_, key) => addressOf(key).slice(2).toLowerCase());
 
 const say = (el, text) => { el.textContent = text; };
 
@@ -44,25 +54,29 @@ async function send(step, from, out) {
   await ensureSepolia();
   const [current] = await rpc('eth_accounts');
   if (current.toLowerCase() !== from.toLowerCase()) throw new Error('Switch MetaMask to ' + from);
-  const tx = { from, to: step.to, data: step.data, value: '0x0' };
+  const tx = { from, data: fillData(step.data), value: '0x0' };
+  if (step.to) tx.to = fillTo(step.to);
   say(out, 'Test-running the transaction...');
   await rpc('eth_call', [tx, 'latest']); // fail early if it would revert
   say(out, 'Waiting for your confirmation. Open MetaMask if no window appeared.');
   const hash = await rpc('eth_sendTransaction', [tx]);
   say(out, 'Sent ' + hash + ', waiting...');
   const receipt = await waitFor(hash);
-  say(out, (receipt.status === '0x1' ? 'Done ' : 'FAILED ') + hash);
+  if (receipt.status === '0x1' && step.deploy) {
+    localStorage.setItem(STORE, JSON.stringify({ ...known(), [step.deploy]: receipt.contractAddress }));
+  }
+  say(out, (receipt.status === '0x1' ? 'Done ' : 'FAILED ') + hash + (step.deploy ? ' at ' + receipt.contractAddress : ''));
 }
 
 async function main() {
-  const plan = await (await fetch('tx.json', { cache: 'no-store' })).json();
+  const plan = await (await fetch(PLAN, { cache: 'no-store' })).json();
   for (const step of plan.steps) {
     const item = document.createElement('li');
     const button = document.createElement('button');
     const info = document.createElement('div');
     const out = document.createElement('code');
     button.textContent = step.title;
-    say(info, 'To contract ' + step.to);
+    say(info, step.deploy ? 'Deploys a new contract' : 'To ' + step.to);
     button.onclick = async () => {
       button.disabled = true;
       try { await send(step, plan.from, out); }
