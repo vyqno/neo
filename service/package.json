@@ -1,0 +1,15 @@
+{
+  "name": "service",
+  "version": "1.0.0",
+  "description": "Neo token check, Guard rules and x402 paywall",
+  "scripts": {
+    "test": "node --test"
+  },
+  "type": "module",
+  "dependencies": {
+    "@hiero-ledger/sdk": "^2.90.1",
+    "@x402/core": "^2.33.0",
+    "@x402/hedera": "^2.33.0"
+  },
+  "private": true
+}
