@@ -1,6 +1,7 @@
 // Neo calls other agents. It finds them in the public x402 Bazaar, then makes an unpaid GET to read their price.
 // Every probe is written to the same public feed as inbound calls, marked dir = "out". Paying is not done here:
 // a payment needs a key, and keys never live in the Worker. Paid calls run from the CLI under Guard's limits.
+import { decodePaymentRequiredHeader } from '@x402/core/http';
 import { logInteraction } from './interactions.js';
 
 export const BAZAAR = 'https://api.cdp.coinbase.com/platform/v2/x402/discovery/resources?limit=100';
@@ -40,8 +41,12 @@ export async function probe(url, { fetcher = fetch } = {}) {
       redirect: 'manual',
     });
     if (response.status !== 402) return { status: response.status, note: 'answered without asking for payment' };
-    const body = await response.json().catch(() => ({}));
-    return { status: 402, note: 'asks ' + describePrice(body.accepts) };
+    let terms = await response.json().catch(() => ({}));
+    const header = response.headers.get('payment-required');
+    if (!terms.accepts && header) {
+      try { terms = decodePaymentRequiredHeader(header); } catch { /* keep the body */ }
+    }
+    return { status: 402, note: 'asks ' + describePrice(terms.accepts) };
   } catch (error) {
     return { status: 0, note: 'no answer: ' + String(error.message).slice(0, 80) };
   }

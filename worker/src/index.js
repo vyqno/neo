@@ -73,6 +73,12 @@ export function makeHandler(env, { facilitator, check = checkToken } = {}) {
       return respond({ totals: await totals(env.DB), recent: await recentInteractions(env.DB, limit) });
     }
 
+    if (pathname === '/outreach/run' && request.method === 'POST') {
+      const given = request.headers.get('authorization') ?? '';
+      if (!env.OUTREACH_TOKEN || given !== 'Bearer ' + env.OUTREACH_TOKEN) return respond({ error: 'Not allowed' }, 401);
+      return respond({ probed: await runOutreach(env) });
+    }
+
     if (pathname === '/check' && request.method === 'GET') {
       const token = url.searchParams.get('token') ?? '';
       if (!isTokenId(token)) return respond({ error: 'token must look like 0.0.1234' }, 400);

@@ -52,3 +52,10 @@ test('a round probes new targets, writes them as outgoing calls, and skips them 
 test('a failing directory is reported, not hidden', async () => {
   await assert.rejects(runOutreach({}, { fetcher: async () => new Response('', { status: 500 }) }), /Bazaar answered 500/);
 });
+
+test('probe also reads a price that is only in the PAYMENT-REQUIRED header', async () => {
+  const { encodePaymentRequiredHeader } = await import('@x402/core/http');
+  const header = encodePaymentRequiredHeader({ x402Version: 2, error: 'x', resource: { url: 'u' }, accepts: [{ scheme: 'exact', network: 'hedera:testnet', amount: '7', asset: '0.0.0', payTo: '0.0.1', maxTimeoutSeconds: 1, extra: {} }] });
+  const fetcher = async () => new Response('', { status: 402, headers: { 'payment-required': header } });
+  assert.match((await probe('https://a.example', { fetcher })).note, /asks 7 of 0\.0\.0 on hedera:testnet/);
+});

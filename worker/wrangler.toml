@@ -8,9 +8,6 @@ directory = "../web"
 binding = "ASSETS"
 run_worker_first = true
 
-[triggers]
-crons = ["*/30 * * * *"]
-
 [vars]
 PAY_TO = "0.0.11729841"
 PRICE_TINYBARS = "5000000"
