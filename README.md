@@ -34,6 +34,8 @@ identity, its shop window and its factory for other agents. Built for ETHGlobal 
 | `NeoVerdictResolver` (resolver for `check.neo.vyqno.eth`) | `0xC0c7e02622d74d3565d7C3259A85B0323EAC20c7` |
 | `PulseRenewer` | `0xA4c067bd2A399F45c3bEdfBA588EA173E83791e0` (deployed, not enabled, see below) |
 | Owner | `0xc4b02aE9603D3d9CD5653760dbdF337F6c552c0A` |
+| Neo's own key (signs its own transactions) | `0x8D9ae4AB06bF776d359C348AD7a6d6c7C8e01fec` |
+| ERC-8004 ids on Sepolia (owned by Neo's key) | Neo `12009`, scout `12010`, auditor `12011`, trader `12012`, in `0x8004A818BFB912233c491871b3d84c89A494BD9e` |
 
 Neo's records (`agent-context`, `agent-endpoint[mcp]`, `agent-endpoint[a2a]`, `hedera.account`, `hedera.ledger` and
 Neo's own `neo.*` keys) are read live from ENS by the page and by the Worker.
@@ -66,7 +68,10 @@ Neo's own `neo.*` keys) are read live from ENS by the page and by the Worker.
 | Live demo link | https://neo-agent.vyqno-xyz.workers.dev |
 | Spawn agents under the name (fleet as a subtree) | `NeoSpawner.spawn`: three live, short-lived, capped at 3. |
 | Delegate record rights to an agent | The only record an agent can change is its own `status`, and only the agent's address can change it (`NeoSpawner.setStatus`). The owner cannot be locked out. |
-| ENSIP-25 and ENSIP-31 | ENSIP-26 records are set. ENSIP-25 `agent-registration` and ENSIP-31 `payment-preference` are **not** set: see Known gaps. |
+| ENSIP-26 agent records | `agent-context`, `agent-endpoint[mcp]`, `agent-endpoint[a2a]` are set on `neo.vyqno.eth`. |
+| ENSIP-25 (ENS and ERC-8004 verify each other) | `neo.vyqno.eth` carries `agent-registration[<ERC-7930 registry>][12009] = 1`, and ERC-8004 id 12009 points back at the Worker's registration file. The three agent names do not have the record, because `NeoSpawner` serves a fixed set of keys. |
+| ENSIP-31 `payment-preference` | Not set: see Known gaps. |
+| Enhanced Access Control: delegate record rights to an agent | The owner granted Neo's own key the ENSv2 resolver role to set text records on `neo.vyqno.eth` (role bit 4, nothing else), and made it the `NeoSpawner` operator. Neo then wrote its own records and registered its own agent ids without the owner signing. |
 
 ## Hedera: how each requirement is met, honestly
 
@@ -77,7 +82,7 @@ Neo's own `neo.*` keys) are read live from ENS by the page and by the Worker.
 | Pays for at least one of its own inputs | **Not yet.** Neo's own inputs (mirror node, RPC) are free. |
 | Revenue and cost ledger, viewable on HashScan | `/ledger` computes it from the public feed. It is empty of revenue today. |
 | Public repo with setup, architecture, economic model | This file. |
-| ERC-8004 identity, discoverability | Registration file is served at `/.well-known/agent-registration.json`. On-chain registration is a pending signature. |
+| ERC-8004 identity, discoverability | Neo and its three agents are registered in the official Sepolia IdentityRegistry (ids 12009 to 12012), owned by Neo's own key. Registration files are served by the Worker. |
 
 Smartest DeFi Agent is not claimed. The `trader` agent decides whether a token would be allowed under Guard's limits
 ($2 per position, $10 per day) and never trades. Testnet liquidity is too thin to show a meaningful trade.
@@ -111,8 +116,9 @@ what it did not check (price impact, liquidity, payee name match, contract code)
 - **Agent names expire after 24 hours** unless the owner renews them.
 - **ENSIP-31 `payment-preference`** needs an ERC-7930 address, which has no standard encoding for a Hedera account.
   Payment details are in the `neo.x402` text record instead.
-- **Neo holds one testnet key with software limits.** There is no 2-of-3 wallet. Agents are created by the owner
-  signing, not by Neo itself, because Neo has no EVM key of its own.
+- **Neo holds two testnet keys with software limits:** a Hedera key for payments (behind Guard) and a Sepolia key
+  for its own transactions, kept in a gitignored file. There is no 2-of-3 wallet. The first three agents were created
+  by the owner signing; since then Neo is the `NeoSpawner` operator and signs for itself.
 - **Testnet only** for Hedera. Sepolia, not mainnet, for ENS.
 
 ## Run it
