@@ -70,6 +70,7 @@ Neo's own `neo.*` keys) are read live from ENS by the page and by the Worker.
 | Delegate record rights to an agent | The only record an agent can change is its own `status`, and only the agent's address can change it (`NeoSpawner.setStatus`). The owner cannot be locked out. |
 | ENSIP-26 agent records | `agent-context`, `agent-endpoint[mcp]`, `agent-endpoint[a2a]` are set on `neo.vyqno.eth`. |
 | ENSIP-25 (ENS and ERC-8004 verify each other) | `neo.vyqno.eth` carries `agent-registration[<ERC-7930 registry>][12009] = 1`, and ERC-8004 id 12009 points back at the Worker's registration file. The three agent names do not have the record, because `NeoSpawner` serves a fixed set of keys. |
+| Price lives in ENS | The paywall reads its price from the `neo.price` text record on `neo.vyqno.eth` (tinybars, capped at 1 HBAR). Neo changes it with its own delegated key (`ens/make-price.mjs`). Tested live: Neo set 5.5M, the 402 demand changed within a minute, then Neo set it back. If the chain cannot be read, the config price applies. |
 | ENSIP-31 `payment-preference` | Not set: see Known gaps. |
 | Enhanced Access Control: delegate record rights to an agent | The owner granted Neo's own key the ENSv2 resolver role to set text records on `neo.vyqno.eth` (role bit 4, nothing else), and made it the `NeoSpawner` operator. Neo then wrote its own records and registered its own agent ids without the owner signing. |
 
@@ -97,6 +98,10 @@ Smartest DeFi Agent is not claimed. The `trader` agent decides whether a token w
   to true only when earnings exceed spending. It is false.
 - **Free headline, paid report:** the ENS answer is free so that anything that resolves names can find Neo. The paid
   check returns the full report and is the only revenue line.
+
+## Hedera log
+
+`node --env-file=.env cli.mjs publish` (in `service/`) writes the Worker's ledger and its newest public calls to the HCS topic, so HashScan shows what the page shows. It is run by hand, not on a timer.
 
 ## Decision logic
 
@@ -127,7 +132,7 @@ what it did not check (price impact, liquidity, payee name match, contract code)
 ```bash
 cd contracts && forge test                                       # 61 tests: unit, fuzz, invariant
 cd contracts && FOUNDRY_PROFILE=fork forge test --fork-url https://ethereum-sepolia-rpc.publicnode.com
-cd worker && npm install && npm test                             # 36 tests
+cd worker && npm install && npm test                             # 39 tests
 cd worker && npx wrangler dev                                    # local Worker
 cd service && npm install && npm test
 cd ens && python3 -m http.server 8010 --bind 127.0.0.1           # then open sign.html?plan=deploy.json

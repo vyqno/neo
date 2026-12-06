@@ -8,6 +8,7 @@ import {
 import { LABELS, a2aFor, agentCard as agentCardOf, agentRegistration, chainReader, mcpFor, pipeline, readAgent } from './agents.js';
 import { gateway } from './ensgateway.js';
 import { runOutreach } from './outreach.js';
+import { readPrice } from './price.js';
 import { spentOnHedera } from './spend.js';
 import { ledger, logInteraction, peerOf, recentInteractions, totals } from './interactions.js';
 
@@ -64,7 +65,7 @@ export function makeHandler(env, { facilitator, check = checkToken, read, fetche
   const client = facilitator ?? new HTTPFacilitatorClient({ url: env.FACILITATOR_URL ?? 'https://api.testnet.blocky402.com' });
   const paywall = makePaywall({ facilitator: client, ...config, bazaar: bazaarInfo() });
   const about = (base) => ({
-    name: NAME, source: REPO, price: priceText(config.tinybars), payTo: config.payTo, network: config.network,
+    name: NAME, source: REPO, price: priceText(config.tinybars), priceSource: env.PRICE_SOURCE ?? 'config', payTo: config.payTo, network: config.network,
     ledger: 'https://hashscan.io/testnet/account/' + config.payTo, card: `${base}/.well-known/agent-card.json`,
     registration: `${base}/.well-known/agent-registration.json`,
   });
@@ -203,8 +204,9 @@ export function makeHandler(env, { facilitator, check = checkToken, read, fetche
 }
 
 export default {
-  fetch(request, env, ctx) {
-    return makeHandler(env)(request, ctx);
+  async fetch(request, env, ctx) {
+    const price = await readPrice(env);
+    return makeHandler({ ...env, PRICE_TINYBARS: price.tinybars, PRICE_SOURCE: price.source })(request, ctx);
   },
   async scheduled(_event, env, ctx) {
     ctx.waitUntil(runOutreach(env).catch((error) => console.error('outreach failed:', error.message)));

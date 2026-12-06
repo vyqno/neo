@@ -224,3 +224,8 @@ test('the ledger reads spending from Hedera and ignores network fees', async () 
   assert.equal(books.spentPayments[0].to, '0.0.7654321');
   assert.equal(books.selfFunding, false);
 });
+
+test('the price comes from config when no ENS resolver is set', async () => {
+  const { readPrice } = await import('../src/price.js');
+  assert.deepEqual(await readPrice({ PRICE_TINYBARS: '7000000' }), { tinybars: '7000000', source: 'config' });
+});
