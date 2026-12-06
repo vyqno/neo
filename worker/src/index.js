@@ -5,6 +5,7 @@ import { makePaywall } from './paywall.js';
 import {
   NAME, REPO, agentCard, bazaarInfo, llmsText, mcpHandle, priceText, registrationFile,
 } from './discovery.js';
+import { LABELS, a2aFor, agentCard as agentCardOf, chainReader, mcpFor, pipeline, readAgent } from './agents.js';
 import { gateway } from './ensgateway.js';
 import { runOutreach } from './outreach.js';
 import { ledger, logInteraction, peerOf, recentInteractions, totals } from './interactions.js';
@@ -47,8 +48,10 @@ async function readJson(request) {
 }
 
 /** Builds the request handler. `facilitator` and `check` can be swapped out in tests. */
-export function makeHandler(env, { facilitator, check = checkToken } = {}) {
+export function makeHandler(env, { facilitator, check = checkToken, read, fetcher } = {}) {
   const config = settings(env);
+  const readRecord = read ?? (env.SPAWNER_ADDRESS ? chainReader(env) : async () => '');
+  const agentDeps = { check, key: env.GATEWAY_KEY, fetcher };
   const client = facilitator ?? new HTTPFacilitatorClient({ url: env.FACILITATOR_URL ?? 'https://api.testnet.blocky402.com' });
   const paywall = makePaywall({ facilitator: client, ...config, bazaar: bazaarInfo() });
   const about = (base) => ({
@@ -82,6 +85,34 @@ export function makeHandler(env, { facilitator, check = checkToken } = {}) {
     if (pathname === '/interactions') {
       const limit = Math.min(Number(url.searchParams.get('limit') ?? 50) || 50, 200);
       return respond({ totals: await totals(env.DB), recent: await recentInteractions(env.DB, limit) });
+    }
+
+    if (pathname === '/agents' && request.method === 'GET') {
+      const agents = (await Promise.all(LABELS.map((label) => readAgent(label, readRecord)))).filter(Boolean);
+      return respond({ parent: 'neo.vyqno.eth', source: 'NeoSpawner records on Sepolia', agents });
+    }
+
+    if (pathname === '/agents/pipeline' && request.method === 'POST') {
+      const steps = await pipeline(readRecord, agentDeps, (entry) => record(entry.route, 200, { dir: 'agent', ...entry }));
+      return respond({ note: 'Agent-to-agent calls inside Neo. Not revenue.', steps });
+    }
+
+    const agentRoute = pathname.match(/^\/agents\/([a-z]+)\/(mcp|a2a|\.well-known\/agent-card\.json)$/);
+    if (agentRoute) {
+      const [, label, kind] = agentRoute;
+      const agent = await readAgent(label, readRecord);
+      if (!agent) return respond({ error: `${label}.neo.vyqno.eth is not alive on ENS` }, 404);
+      if (kind.endsWith('.json') && request.method === 'GET') return respond(agentCardOf(agent, base));
+      if (request.method !== 'POST') return respond({ error: 'Use POST' }, 405);
+      const message = await readJson(request);
+      if (kind === 'mcp') {
+        const answer = await mcpFor(agent, message, agentDeps);
+        await record(`/agents/${label}/mcp ${message?.method ?? '?'}`, answer.status, { note: message?.params?.name ?? null });
+        return respond(answer.body, answer.status);
+      }
+      const answer = await a2aFor(agent, message, agentDeps);
+      await record(`/agents/${label}/a2a`, 200, { note: answer.error ? answer.error.message : 'answered' });
+      return respond(answer);
     }
 
     if (pathname.startsWith('/ens/') && ['GET', 'POST'].includes(request.method)) {
