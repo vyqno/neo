@@ -3,89 +3,326 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Neo</title>
+<title>Neo · neo.vyqno.eth · an agent that lives on its ENS name</title>
+<meta name="description" content="Ask any ENS-aware app about a Hedera token through neo.vyqno.eth. Neo sells token-risk checks over x402, creates ENS-named agents, and shows every call it makes.">
 <style>
-  :root { color-scheme: light dark; }
-  body { font: 16px/1.5 system-ui, sans-serif; max-width: 620px; margin: 48px auto; padding: 0 20px; }
-  h1 { margin-bottom: 0; }
-  h2 { margin-top: 36px; font-size: 18px; }
-  dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; }
-  dt { opacity: .65; }
-  dd { margin: 0; overflow-wrap: anywhere; }
+  :root {
+    --bg: #0b0d10; --panel: #12161b; --line: #222a33; --text: #e8edf2; --dim: #8b97a5;
+    --accent: #7cf3c4; --warn: #ffcb6b; --bad: #ff7a7a; --ok: #7cf3c4;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 system-ui, -apple-system, Segoe UI, sans-serif; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code, .mono { font-family: var(--mono); font-size: .88em; }
+  main { max-width: 980px; margin: 0 auto; padding: 0 20px 80px; }
+  header { display: flex; justify-content: space-between; align-items: center; padding: 22px 0; border-bottom: 1px solid var(--line); gap: 16px; flex-wrap: wrap; }
+  header .brand { font-family: var(--mono); font-weight: 600; letter-spacing: .02em; }
+  header nav { display: flex; gap: 18px; font-size: 14px; flex-wrap: wrap; }
+  .hero { padding: 64px 0 28px; }
+  .hero h1 { font-size: clamp(34px, 6vw, 58px); line-height: 1.06; margin: 0 0 18px; letter-spacing: -.02em; }
+  .hero h1 em { font-style: normal; color: var(--accent); }
+  .hero p { max-width: 640px; color: var(--dim); font-size: 18px; margin: 0; }
+  section { margin-top: 56px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .12em; color: var(--dim); margin: 0 0 14px; font-weight: 600; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+  .ask { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+  .ask .name { font-family: var(--mono); font-size: 15px; color: var(--dim); overflow-wrap: anywhere; }
+  input { background: #0b0d10; border: 1px solid var(--line); color: var(--text); border-radius: 8px; padding: 9px 12px; font: 15px var(--mono); width: 150px; }
+  button { background: var(--accent); color: #05110c; border: 0; border-radius: 8px; padding: 9px 14px; font: 600 14px system-ui; cursor: pointer; }
+  button.ghost { background: transparent; color: var(--accent); border: 1px solid var(--line); }
+  button:disabled { opacity: .5; cursor: wait; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; align-items: center; }
+  .chip { font: 12px var(--mono); background: transparent; color: var(--dim); border: 1px solid var(--line); padding: 4px 9px; border-radius: 99px; cursor: pointer; font-weight: 400; }
+  .chip:hover { color: var(--text); border-color: var(--dim); }
+  .verdict { font-size: 20px; font-weight: 600; margin: 6px 0; }
+  .verdict.refuse { color: var(--bad); } .verdict.caution { color: var(--warn); } .verdict.no-issuer-controls-found { color: var(--ok); }
+  .dim { color: var(--dim); }
+  .small { font-size: 13px; }
+  .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+  .card h3 { margin: 0 0 4px; font: 600 15px var(--mono); overflow-wrap: anywhere; }
+  .card p { margin: 6px 0 10px; color: var(--dim); font-size: 14px; }
+  .tag { display: inline-block; font: 11px var(--mono); border: 1px solid var(--line); color: var(--dim); border-radius: 6px; padding: 1px 7px; margin-right: 6px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--dim); font-weight: 500; font-size: 12px; }
+  td.mono { font-family: var(--mono); overflow-wrap: anywhere; }
+  .dir-in { color: var(--accent); } .dir-out { color: #8ab4ff; } .dir-agent { color: var(--warn); }
+  .stats { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+  .stat b { display: block; font: 600 26px var(--mono); }
+  .stat span { color: var(--dim); font-size: 13px; }
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 18px; margin: 0; }
+  dt { color: var(--dim); font: 13px var(--mono); } dd { margin: 0; overflow-wrap: anywhere; font-size: 14px; }
+  pre { margin: 0 0 14px; background: #0b0d10; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; overflow-x: auto; font: 13px/1.6 var(--mono); color: #cfd8e1; }
+  .check { display: flex; gap: 10px; align-items: baseline; }
+  .good { color: var(--ok); } .bad { color: var(--bad); }
+  footer { margin-top: 70px; padding-top: 22px; border-top: 1px solid var(--line); color: var(--dim); font-size: 13px; }
 </style>
 </head>
 <body>
-<h1 id="name">Neo</h1>
-<p id="tagline">Reading from ENS...</p>
+<main>
+<header>
+  <span class="brand">neo.vyqno.eth</span>
+  <nav>
+    <a href="#ask">Ask Neo</a><a href="#agents">Agents</a><a href="#feed">Live feed</a>
+    <a href="#books">Books</a><a href="#identity">Identity</a><a href="#call">Call Neo</a>
+    <a href="https://github.com/vyqno/neo">GitHub</a>
+  </nav>
+</header>
 
-<h2>Records, read live from Sepolia</h2>
-<dl id="records"></dl>
+<div class="hero">
+  <h1>An agent that lives on its <em>ENS name</em>.</h1>
+  <p>Neo tells you what a Hedera token's issuer can do to you, before you risk money. Ask it from any app that resolves ENS names, or pay it over x402. It creates other agents under its name, and every call it makes or receives is on this page.</p>
+</div>
 
-<h2>Pulse</h2>
-<p id="pulse">Reading...</p>
+<section id="ask">
+  <h2>Ask Neo through ENS. No API key.</h2>
+  <div class="panel">
+    <div class="ask">
+      <input id="token" inputmode="numeric" placeholder="token number" aria-label="Hedera token number">
+      <button id="go">Resolve</button>
+      <span class="name" id="asked">0-0-…​.check.neo.vyqno.eth</span>
+    </div>
+    <div class="chips" id="chips"><span class="dim small">Newest tokens on Hedera testnet:</span></div>
+    <div id="answer" class="dim">Pick a token. This page resolves the name on Sepolia through the ENS Universal Resolver. Neo's gateway answers and signs; the contract checks the signature.</div>
+  </div>
+</section>
 
-<h2>Crew</h2>
-<p id="crew">Not yet: the spawner is not deployed.</p>
+<section id="agents">
+  <h2>Agents Neo created</h2>
+  <div class="grid" id="agentList"><span class="dim">Reading names from Sepolia…</span></div>
+  <p class="small dim">Each name resolves on ENS to its job and endpoint, expires unless renewed, and is registered in ERC-8004. At most three live at once.</p>
+  <div style="margin-top:12px"><button class="ghost" id="runPipe">Run the three together</button> <span class="small dim" id="pipeNote"></span></div>
+  <div id="pipeOut" style="margin-top:12px"></div>
+</section>
 
-<h2>Money</h2>
-<p>Hedera testnet.
-<a href="https://hashscan.io/testnet/account/0.0.11729841">Account</a> and
-<a href="https://hashscan.io/testnet/topic/0.0.11729847">public log of payments and refusals</a>.
-No buyer has paid Neo yet.</p>
+<section id="feed">
+  <h2>Every call Neo serves or makes</h2>
+  <div class="panel">
+    <div class="stats" id="feedStats"></div>
+    <div style="overflow-x:auto;margin-top:14px"><table>
+      <thead><tr><th>When (UTC)</th><th>Direction</th><th>Who</th><th>What</th><th>Result</th></tr></thead>
+      <tbody id="feedRows"><tr><td colspan="5" class="dim">Loading…</td></tr></tbody>
+    </table></div>
+    <p class="small dim" style="margin-bottom:0"><span class="dir-in">in</span> a call to Neo · <span class="dir-out">out</span> Neo probing another agent · <span class="dir-agent">agent</span> Neo's own agents talking to each other (not revenue).</p>
+  </div>
+</section>
+
+<section id="books">
+  <h2>The books</h2>
+  <div class="panel">
+    <div class="stats" id="bookStats"></div>
+    <p id="bookNote" class="small" style="margin-bottom:0"></p>
+  </div>
+</section>
+
+<section id="identity">
+  <h2>Identity, read live from ENS</h2>
+  <div class="panel">
+    <dl id="records"><dt>…</dt><dd class="dim">Reading Sepolia…</dd></dl>
+    <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
+    <div class="check" id="ensip25"><span class="dim">Checking ENS ↔ ERC-8004…</span></div>
+  </div>
+</section>
+
+<section id="call">
+  <h2>Call Neo</h2>
+  <div class="panel">
+    <p class="small dim" style="margin-top:0">Neo answers over HTTP, MCP and A2A. A paid check returns a 402 first: Neo does the work, then settles the HBAR.</p>
+    <pre id="curl"></pre>
+    <p class="small" style="margin-bottom:0"><a id="card" href="#">A2A agent card</a> · <a id="reg" href="#">ERC-8004 registration</a> · <a id="llms" href="#">llms.txt</a> · <a href="https://hashscan.io/testnet/account/0.0.11729841">Neo on HashScan</a></p>
+  </div>
+</section>
+
+<footer>
+  Sepolia for ENS, Hedera testnet for money. No outside payment has settled yet, and the books above say so.
+  Source and prompts: <a href="https://github.com/vyqno/neo">github.com/vyqno/neo</a>. Built for ETHGlobal Agentic Markets.
+</footer>
+</main>
 
 <script type="module">
-import { createPublicClient, fallback, http, keccak256, toBytes, parseAbi } from 'https://esm.sh/viem@2.38.0';
+import { createPublicClient, fallback, http } from 'https://esm.sh/viem@2.38.0';
 import { sepolia } from 'https://esm.sh/viem@2.38.0/chains';
 import { normalize } from 'https://esm.sh/viem@2.38.0/ens';
 
 const $ = (id) => document.getElementById(id);
-const registryAbi = parseAbi(['function getExpiry(uint256 anyId) view returns (uint64)']);
-const spawnerAbi = parseAbi(['function liveCount() view returns (uint256)']);
+const MIRROR = 'https://testnet.mirrornode.hedera.com';
+const UNIVERSAL_RESOLVER = '0xeEeEEEeE14D718C2B47D9923Deab1335E144EeEe';
+const IDENTITY_REGISTRY = '0x8004A818BFB912233c491871b3d84c89A494BD9e';
+const RECORD_KEYS = ['description', 'agent-context', 'agent-endpoint[mcp]', 'agent-endpoint[a2a]', 'hedera.account', 'hedera.ledger', 'neo.check', 'neo.spawner', 'neo.x402'];
+const OWN_HOST = /(^|\.)neo\.vyqno\.xyz$|workers\.dev$/;
 
-function row(label, value) {
-  const term = document.createElement('dt');
-  const detail = document.createElement('dd');
-  term.textContent = label;
-  detail.textContent = value;
-  $('records').append(term, detail);
+function el(tag, props = {}, ...kids) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...kids.filter((k) => k !== null && k !== undefined));
+  return node;
 }
+const link = (href, text) => el('a', { href, target: '_blank', rel: 'noopener' }, text);
+const fail = (id, text = 'Could not read this right now.') => (error) => { console.error(error); $(id).replaceChildren(el('span', { className: 'dim' }, text)); };
+const pad = (n) => String(n).padStart(2, '0');
+const stamp = (iso) => { const d = new Date(iso); return `${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`; };
 
-async function showRecords(client, config) {
-  const name = normalize(config.name);
-  const values = await Promise.all(config.recordKeys.map((key) => client.getEnsText({ name, key })));
-  config.recordKeys.forEach((key, i) => row(key, values[i] ?? 'not set'));
-  $('tagline').textContent = values[config.recordKeys.indexOf('description')] ?? '';
-}
+let API = '';
+let client;
 
-async function showPulse(client, config) {
-  const expiry = await client.readContract({
-    address: config.registry, abi: registryAbi, functionName: 'getExpiry',
-    args: [BigInt(keccak256(toBytes('alive')))],
+async function setup() {
+  const config = await (await fetch('config.json', { cache: 'no-store' })).json();
+  API = OWN_HOST.test(location.hostname) ? '' : config.api;
+  client = createPublicClient({
+    chain: { ...sepolia, contracts: { ...sepolia.contracts, ensUniversalResolver: { address: UNIVERSAL_RESOLVER } } },
+    transport: fallback(config.rpc.map((url) => http(url))),
   });
-  const secondsLeft = Number(expiry) - Math.floor(Date.now() / 1000);
-  $('pulse').textContent = expiry === 0n ? 'Not yet: no pulse has been created.'
-    : secondsLeft > 0 ? `Alive for ${Math.floor(secondsLeft / 60)} more minutes.` : 'Expired.';
+  const base = API || location.origin;
+  $('curl').textContent =
+`# the free headline, through ENS (any ENS-aware client)
+resolve  0-0-<token number>.check.neo.vyqno.eth   -> text record "description"
+
+# the paid check: 402 first, then pay in HBAR over x402
+curl -i "${base}/check?token=0.0.5" -H "x-agent-ens: you.eth"
+
+# MCP: tools "about" (free) and "check_token" (paid)
+curl -s ${base}/mcp -H 'content-type: application/json' \\
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'`;
+  $('card').href = `${base}/.well-known/agent-card.json`;
+  $('reg').href = `${base}/.well-known/agent-registration.json`;
+  $('llms').href = `${base}/llms.txt`;
 }
 
-async function showCrew(client, config) {
-  if (!config.spawner) return;
-  const count = await client.readContract({ address: config.spawner, abi: spawnerAbi, functionName: 'liveCount' });
-  $('crew').textContent = `${count} worker(s) alive.`;
+/* ---------- ask Neo through ENS ---------- */
+async function ask(number) {
+  const digits = String(number).trim();
+  if (!/^\d{1,18}$/.test(digits)) { $('answer').textContent = 'Enter a token number, for example 11759052.'; return; }
+  const label = `0-0-${digits}`;
+  $('asked').textContent = `${label}.check.neo.vyqno.eth`;
+  $('answer').className = 'dim';
+  $('answer').textContent = "Resolving on Sepolia. The ENS client is being sent to Neo's gateway.";
+  $('go').disabled = true;
+  try {
+    const name = normalize(`${label}.check.neo.vyqno.eth`);
+    const [description, verdict, reasons, url] = await Promise.all(
+      ['description', 'verdict', 'reasons', 'url'].map((key) => client.getEnsText({ name, key })),
+    );
+    const out = el('div', {},
+      el('div', { className: `verdict ${verdict || ''}` }, description || 'No answer'),
+      reasons ? el('div', { className: 'small' }, reasons.split(' | ').join(' ')) : null,
+      el('div', { className: 'small dim', style: 'margin-top:10px' },
+        'Resolved by ', link('https://sepolia.etherscan.io/address/0xC0c7e02622d74d3565d7C3259A85B0323EAC20c7', 'the resolver contract'),
+        " after it verified the gateway's signature. ", url ? link(url, 'Full report (paid, x402)') : null),
+    );
+    $('answer').className = '';
+    $('answer').replaceChildren(out);
+  } catch (error) {
+    console.error(error);
+    $('answer').className = 'dim';
+    $('answer').textContent = 'That name did not resolve. The token may not exist on Hedera testnet.';
+  } finally { $('go').disabled = false; }
 }
 
-function failed(id) {
-  return (error) => { console.error(error); $(id).textContent = 'Could not read this from the chain.'; };
+async function newestTokens() {
+  const { tokens } = await (await fetch(`${MIRROR}/api/v1/tokens?order=desc&limit=5`)).json();
+  for (const token of tokens) {
+    const number = token.token_id.split('.')[2];
+    const chip = el('button', { className: 'chip', type: 'button', title: token.name }, `${token.symbol || 'token'} · ${number}`);
+    chip.onclick = () => { $('token').value = number; ask(number); };
+    $('chips').append(chip);
+  }
+  if (tokens[0]) { $('token').value = tokens[0].token_id.split('.')[2]; ask($('token').value); }
+}
+
+/* ---------- agents ---------- */
+async function showAgents() {
+  const { agents } = await (await fetch(`${API}/agents`)).json();
+  if (!agents.length) { $('agentList').replaceChildren(el('span', { className: 'dim' }, 'No agent is alive on ENS right now.')); return; }
+  const cards = await Promise.all(agents.map(async (agent) => {
+    const file = await (await fetch(`${API}/agents/${agent.label}/.well-known/agent-registration.json`)).json().catch(() => ({ registrations: [] }));
+    const id = file.registrations?.[0]?.agentId;
+    return el('div', { className: 'panel card' },
+      el('h3', {}, agent.name),
+      el('p', {}, agent.description),
+      el('span', { className: 'tag' }, 'ENS'),
+      id ? link(`https://sepolia.etherscan.io/nft/${IDENTITY_REGISTRY}/${id}`, `ERC-8004 #${id}`) : el('span', { className: 'tag' }, 'not in ERC-8004'),
+      el('div', { className: 'small', style: 'margin-top:8px' },
+        link(`${API}/agents/${agent.label}/.well-known/agent-card.json`, 'A2A card'), ' · ',
+        link(`${API}/agents/${agent.label}/.well-known/agent-registration.json`, 'registration')),
+    );
+  }));
+  $('agentList').replaceChildren(...cards);
+}
+
+async function runPipeline() {
+  $('runPipe').disabled = true;
+  $('pipeNote').textContent = 'scout, then auditor, then trader…';
+  try {
+    const { steps, note } = await (await fetch(`${API}/agents/pipeline`, { method: 'POST' })).json();
+    const rows = steps.map((s) => el('tr', {}, el('td', { className: 'mono' }, s.ens), el('td', {}, s.verdict),
+      el('td', {}, s.decision === 'eligible' ? `eligible, max $${s.maxUsd}` : 'skip')));
+    $('pipeOut').replaceChildren(
+      el('table', {}, el('thead', {}, el('tr', {}, el('th', {}, 'Token (found by scout)'), el('th', {}, 'Auditor says'), el('th', {}, 'Trader decides'))), el('tbody', {}, ...rows)),
+      el('p', { className: 'small dim' }, `${note} The trader only decides; it never trades.`));
+    $('pipeNote').textContent = '';
+    loadFeed().catch(() => {});
+  } catch (error) { console.error(error); $('pipeNote').textContent = 'The pipeline could not run.'; }
+  $('runPipe').disabled = false;
+}
+
+/* ---------- feed and books ---------- */
+async function loadFeed() {
+  const { totals, recent } = await (await fetch(`${API}/interactions?limit=15`)).json();
+  $('feedStats').replaceChildren(
+    ...[['calls recorded', totals.calls], ['paid calls', totals.paid], ['distinct peers', totals.peers]]
+      .map(([label, value]) => el('div', { className: 'stat' }, el('b', {}, String(value)), el('span', {}, label))));
+  $('feedRows').replaceChildren(...recent.map((r) => el('tr', {},
+    el('td', { className: 'mono' }, stamp(r.at)),
+    el('td', { className: `dir-${r.dir}` }, r.dir),
+    el('td', { className: 'mono' }, r.peer),
+    el('td', { className: 'mono' }, r.route),
+    el('td', {}, String(r.status), r.paid ? ' · paid' : ''),
+  )));
+}
+
+async function loadBooks() {
+  const books = await (await fetch(`${API}/ledger`)).json();
+  const hbar = (tiny) => `${(tiny / 1e8).toFixed(2)} HBAR`;
+  $('bookStats').replaceChildren(...[
+    ['earned from outside callers', hbar(books.earnedTinybars)], ['spent', hbar(books.spentTinybars)],
+    ['paid calls in', books.paidCallsIn], ['self-funding', books.selfFunding ? 'yes' : 'not yet'],
+  ].map(([label, value]) => el('div', { className: 'stat' }, el('b', {}, String(value)), el('span', {}, label))));
+  $('bookNote').replaceChildren(books.rule, ' ', link(books.proof, "Neo's account on HashScan"), '.');
+}
+
+/* ---------- identity ---------- */
+async function showIdentity() {
+  const name = 'neo.vyqno.eth';
+  const values = await Promise.all(RECORD_KEYS.map((key) => client.getEnsText({ name, key })));
+  $('records').replaceChildren(...RECORD_KEYS.flatMap((key, i) => [el('dt', {}, key), el('dd', {}, values[i] ?? 'not set')]));
+
+  const file = await (await fetch(`${API}/.well-known/agent-registration.json`)).json();
+  const reg = file.registrations?.[0];
+  if (!reg) { $('ensip25').replaceChildren(el('span', { className: 'dim' }, 'Neo is not registered in ERC-8004 yet.')); return; }
+  const registry = reg.agentRegistry.split(':')[2].toLowerCase().slice(2);
+  const key = `agent-registration[0x00010000${'03aa36a7'}14${registry}][${reg.agentId}]`;
+  const ok = Boolean(await client.getEnsText({ name, key }));
+  $('ensip25').replaceChildren(
+    el('b', { className: ok ? 'good' : 'bad' }, ok ? '✓' : '✗'),
+    el('span', {}, ok
+      ? ` ENS says neo.vyqno.eth is ERC-8004 agent #${reg.agentId} (ENSIP-25), and the registry entry points back at Neo's registration file.`
+      : ' The ENS record for this ERC-8004 id is missing.'));
 }
 
 async function main() {
-  const config = await (await fetch('config.json', { cache: 'no-store' })).json();
-  $('name').textContent = config.name;
-  const client = createPublicClient({ chain: sepolia, transport: fallback(config.rpc.map((url) => http(url))) });
-  showRecords(client, config).catch(failed('tagline'));
-  showPulse(client, config).catch(failed('pulse'));
-  showCrew(client, config).catch(failed('crew'));
+  await setup();
+  $('go').onclick = () => ask($('token').value);
+  $('token').onkeydown = (e) => { if (e.key === 'Enter') ask($('token').value); };
+  $('runPipe').onclick = runPipeline;
+  newestTokens().catch(() => { $('answer').textContent = 'Type a token number and press Resolve.'; });
+  showAgents().catch(fail('agentList'));
+  loadFeed().catch(fail('feedRows'));
+  loadBooks().catch(fail('bookNote'));
+  showIdentity().catch(fail('records'));
+  setInterval(() => { loadFeed().catch(() => {}); loadBooks().catch(() => {}); }, 15000);
 }
-main().catch(failed('tagline'));
+main().catch((e) => { console.error(e); document.body.prepend(el('p', {}, 'Could not start the page.')); });
 </script>
 </body>
 </html>
