@@ -162,3 +162,21 @@ export async function pipeline(read, deps, note) {
   }
   return out;
 }
+
+/** ERC-8004 registration file for one agent. `registrations` is filled in after the agent is registered on chain. */
+export function agentRegistration(agent, base, registrations = []) {
+  return {
+    type: 'https://eips.ethereum.org/EIPS/eip-8004#registration-v1',
+    name: agent.name,
+    description: agent.description,
+    services: [
+      { name: 'MCP', endpoint: `${base}/agents/${agent.label}/mcp`, version: MCP_VERSION },
+      { name: 'A2A', endpoint: `${base}/agents/${agent.label}/.well-known/agent-card.json`, version: '0.3.0' },
+      { name: 'ENS', endpoint: agent.name, version: 'v1' },
+    ],
+    x402Support: false,
+    active: true,
+    registrations,
+    supportedTrust: ['reputation'],
+  };
+}

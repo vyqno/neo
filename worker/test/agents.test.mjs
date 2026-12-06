@@ -101,3 +101,15 @@ test('the pipeline runs scout, auditor and trader and records every hop as agent
   const dead = makeHandler(env(), { read: async () => '', check, fetcher: mirror, facilitator: {} });
   assert.equal((await rpc(dead, '/agents/pipeline', {})).status, 502);
 });
+
+test('each agent serves an ERC-8004 registration file, with its registrations once known', async () => {
+  const registrations = JSON.stringify({ scout: [{ agentId: 9, agentRegistry: 'eip155:11155111:0x8004A818BFB912233c491871b3d84c89A494BD9e' }] });
+  const h = handler({ AGENT_REGISTRATIONS: registrations });
+  const file = await (await call(h, '/agents/scout/.well-known/agent-registration.json')).json();
+  assert.equal(file.name, 'scout.neo.vyqno.eth');
+  assert.deepEqual(file.services.map((s) => s.name), ['MCP', 'A2A', 'ENS']);
+  assert.equal(file.registrations[0].agentId, 9);
+  const bare = await (await call(handler(), '/agents/auditor/.well-known/agent-registration.json')).json();
+  assert.deepEqual(bare.registrations, []);
+  assert.equal((await call(makeHandler(env(), { read: async () => '', check, facilitator: {} }), '/agents/scout/.well-known/agent-registration.json')).status, 404);
+});

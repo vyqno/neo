@@ -5,7 +5,7 @@ import { makePaywall } from './paywall.js';
 import {
   NAME, REPO, agentCard, bazaarInfo, llmsText, mcpHandle, priceText, registrationFile,
 } from './discovery.js';
-import { LABELS, a2aFor, agentCard as agentCardOf, chainReader, mcpFor, pipeline, readAgent } from './agents.js';
+import { LABELS, a2aFor, agentCard as agentCardOf, agentRegistration, chainReader, mcpFor, pipeline, readAgent } from './agents.js';
 import { gateway } from './ensgateway.js';
 import { runOutreach } from './outreach.js';
 import { ledger, logInteraction, peerOf, recentInteractions, totals } from './interactions.js';
@@ -39,6 +39,14 @@ function settings(env) {
     registrations = [];
   }
   return { payTo: env.PAY_TO, tinybars, network: env.NETWORK ?? 'hedera:testnet', registrations };
+}
+
+function agentRegistrations(env) {
+  try {
+    return JSON.parse(env.AGENT_REGISTRATIONS ?? '{}');
+  } catch {
+    return {};
+  }
 }
 
 async function readJson(request) {
@@ -97,11 +105,14 @@ export function makeHandler(env, { facilitator, check = checkToken, read, fetche
       return respond({ note: 'Agent-to-agent calls inside Neo. Not revenue.', steps });
     }
 
-    const agentRoute = pathname.match(/^\/agents\/([a-z]+)\/(mcp|a2a|\.well-known\/agent-card\.json)$/);
+    const agentRoute = pathname.match(/^\/agents\/([a-z]+)\/(mcp|a2a|\.well-known\/agent-card\.json|\.well-known\/agent-registration\.json)$/);
     if (agentRoute) {
       const [, label, kind] = agentRoute;
       const agent = await readAgent(label, readRecord);
       if (!agent) return respond({ error: `${label}.neo.vyqno.eth is not alive on ENS` }, 404);
+      if (kind.endsWith('agent-registration.json') && request.method === 'GET') {
+        return respond(agentRegistration(agent, base, agentRegistrations(env)[label] ?? []));
+      }
       if (kind.endsWith('.json') && request.method === 'GET') return respond(agentCardOf(agent, base));
       if (request.method !== 'POST') return respond({ error: 'Use POST' }, 405);
       const message = await readJson(request);
