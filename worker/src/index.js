@@ -5,6 +5,7 @@ import { makePaywall } from './paywall.js';
 import {
   NAME, REPO, agentCard, bazaarInfo, llmsText, mcpHandle, priceText, registrationFile,
 } from './discovery.js';
+import { runOutreach } from './outreach.js';
 import { logInteraction, peerOf, recentInteractions, totals } from './interactions.js';
 
 const CORS = {
@@ -132,5 +133,8 @@ export function makeHandler(env, { facilitator, check = checkToken } = {}) {
 export default {
   fetch(request, env, ctx) {
     return makeHandler(env)(request, ctx);
+  },
+  async scheduled(_event, env, ctx) {
+    ctx.waitUntil(runOutreach(env).catch((error) => console.error('outreach failed:', error.message)));
   },
 };
