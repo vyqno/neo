@@ -2,6 +2,7 @@
 //   whoami                       Neo's account and balance
 //   topic                        create the public log (once)
 //   pay <0.0.x> <hbar> [--without-pulse]
+//   publish                      write the ledger and new public-feed calls to the HCS log
 import { appendFile, readFile, writeFile } from 'node:fs/promises';
 import {
   AccountId, Client, Hbar, PrivateKey,
@@ -89,14 +90,38 @@ async function pay(neo, state, [payee, amount, ...flags]) {
   console.log(result);
 }
 
+const API = process.env.NEO_API ?? 'https://neo.vyqno.xyz';
+const MAX_EVENTS_PER_RUN = 25;
+
+/** the Worker's public feed and books, written to HCS so HashScan shows the same thing the page does */
+async function publish({ client }, state) {
+  if (!state.topic) throw new Error('Create the public log first: cli.mjs topic');
+  const get = async (path) => (await fetch(`${API}${path}`, { signal: AbortSignal.timeout(20_000) })).json();
+  const [books, feed] = await Promise.all([get('/ledger'), get('/interactions?limit=200')]);
+  const since = state.publishedThrough ?? '';
+  const fresh = feed.recent.filter((r) => r.dir !== 'agent' && r.at > since).reverse().slice(0, MAX_EVENTS_PER_RUN);
+  const record = recorder(client, state.topic);
+  await record({
+    time: new Date().toISOString(), kind: 'ledger', earnedTinybars: books.earnedTinybars,
+    spentTinybars: books.spentTinybars, paidCallsIn: books.paidCallsIn, selfFunding: books.selfFunding,
+  });
+  for (const r of fresh) {
+    await record({ time: r.at, kind: 'call', dir: r.dir, peer: r.peer, route: r.route, status: r.status, paid: r.paid, tx: r.tx ?? null });
+  }
+  const through = fresh.length ? fresh[fresh.length - 1].at : since;
+  await writeFile(STATE, JSON.stringify({ ...state, publishedThrough: through }, null, 2));
+  console.log(`Published 1 ledger line and ${fresh.length} calls to ${state.topic}`);
+}
+
 async function main([command, ...args]) {
-  if (!['whoami', 'topic', 'pay'].includes(command)) throw new Error('Use: whoami | topic | pay <id> <hbar>');
+  if (!['whoami', 'topic', 'pay', 'publish'].includes(command)) throw new Error('Use: whoami | topic | pay <id> <hbar> | publish');
   const neo = await connect();
   const state = await readOr(STATE, {}, JSON.parse);
   try {
     if (command === 'whoami') console.log(`${neo.id}  ${neo.hbar} HBAR  log: ${state.topic ?? 'none'}`);
     if (command === 'topic') await createTopic(neo, state);
     if (command === 'pay') await pay(neo, state, args);
+    if (command === 'publish') await publish(neo, state);
   } finally {
     neo.client.close();
   }
