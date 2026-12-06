@@ -6,7 +6,7 @@ import {
   NAME, REPO, agentCard, bazaarInfo, llmsText, mcpHandle, priceText, registrationFile,
 } from './discovery.js';
 import { runOutreach } from './outreach.js';
-import { logInteraction, peerOf, recentInteractions, totals } from './interactions.js';
+import { ledger, logInteraction, peerOf, recentInteractions, totals } from './interactions.js';
 
 const CORS = {
   'access-control-allow-origin': '*',
@@ -67,6 +67,16 @@ export function makeHandler(env, { facilitator, check = checkToken } = {}) {
     if (pathname === '/llms.txt') return respond(llmsText(base, config));
     if (pathname === '/.well-known/agent-card.json') return respond(agentCard(base, config));
     if (pathname === '/.well-known/agent-registration.json') return respond(registrationFile(base, config));
+
+    if (pathname === '/ledger') {
+      const books = await ledger(env.DB, config.tinybars);
+      return respond({
+        ...books, network: config.network, account: config.payTo,
+        rule: 'Neo spends only what outside callers have paid it. Earned 0 means it spends 0.',
+        selfFunding: books.earnedTinybars > 0 && books.earnedTinybars >= books.spentTinybars,
+        proof: 'https://hashscan.io/testnet/account/' + config.payTo,
+      });
+    }
 
     if (pathname === '/interactions') {
       const limit = Math.min(Number(url.searchParams.get('limit') ?? 50) || 50, 200);

@@ -34,3 +34,16 @@ export async function totals(db) {
     .first();
   return { calls: row.calls, paid: row.paid, peers: row.peers };
 }
+
+/** money in and out, counted from the same feed everyone can read */
+export async function ledger(db, tinybarsPerCall) {
+  if (!db) return { earnedTinybars: 0, spentTinybars: 0, paidCallsIn: 0, paidCallsOut: 0 };
+  const row = await db
+    .prepare("SELECT COALESCE(SUM(CASE WHEN dir = 'in' THEN paid END), 0) AS paidIn, COALESCE(SUM(CASE WHEN dir = 'out' THEN paid END), 0) AS paidOut FROM interactions")
+    .first();
+  return {
+    paidCallsIn: row.paidIn, paidCallsOut: row.paidOut,
+    earnedTinybars: row.paidIn * Number(tinybarsPerCall),
+    spentTinybars: 0, // outbound payments are recorded with their own price once the CLI posts them
+  };
+}

@@ -195,3 +195,17 @@ test('CORS preflight is answered so browser agents can call Neo', async () => {
   assert.equal(response.status, 204);
   assert.match(response.headers.get('access-control-expose-headers'), /PAYMENT-REQUIRED/);
 });
+
+test('the ledger counts only paid inbound calls as income, and says so plainly', async () => {
+  const db = fakeDb();
+  db.prepare = () => ({
+    args: [], bind(...a) { this.args = a; return this; }, async run() {},
+    async first() { return { paidIn: 3, paidOut: 0 }; },
+  });
+  const handler = makeHandler(env({ DB: db }), { facilitator: fakeFacilitator() });
+  const books = await (await call(handler, '/ledger')).json();
+  assert.equal(books.earnedTinybars, 15_000_000);
+  assert.equal(books.selfFunding, true);
+  const empty = makeHandler(env(), { facilitator: fakeFacilitator() });
+  assert.equal((await (await call(empty, '/ledger')).json()).selfFunding, false);
+});
