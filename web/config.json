@@ -1,7 +1,20 @@
 {
   "name": "neo.vyqno.eth",
-  "rpc": ["https://ethereum-sepolia-rpc.publicnode.com", "https://sepolia.drpc.org"],
-  "recordKeys": ["description", "agent-context", "com.github", "com.twitter", "com.instagram", "hedera.account", "hedera.ledger"],
-  "spawner": null,
-  "registry": "0xAf6e4c526e8eDB8Aa522548D9c7b69EDBb187e8A"
+  "rpc": [
+    "https://ethereum-sepolia-rpc.publicnode.com",
+    "https://sepolia.drpc.org"
+  ],
+  "recordKeys": [
+    "description",
+    "agent-context",
+    "com.github",
+    "com.twitter",
+    "com.instagram",
+    "hedera.account",
+    "hedera.ledger"
+  ],
+  "spawner": "0xc12E696BbAC9a5FC659797F3E305227C9832d87a",
+  "registry": "0xAf6e4c526e8eDB8Aa522548D9c7b69EDBb187e8A",
+  "verdictResolver": "0xC0c7e02622d74d3565d7C3259A85B0323EAC20c7",
+  "api": "https://neo-agent.vyqno-xyz.workers.dev"
 }
