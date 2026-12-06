@@ -10,7 +10,8 @@
     "deploy": "wrangler deploy"
   },
   "dependencies": {
-    "@x402/core": "^2.33.0"
+    "@x402/core": "^2.33.0",
+    "viem": "^2.58.10"
   },
   "devDependencies": {
     "wrangler": "^4.171.0"

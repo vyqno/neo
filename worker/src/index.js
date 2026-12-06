@@ -5,6 +5,7 @@ import { makePaywall } from './paywall.js';
 import {
   NAME, REPO, agentCard, bazaarInfo, llmsText, mcpHandle, priceText, registrationFile,
 } from './discovery.js';
+import { gateway } from './ensgateway.js';
 import { runOutreach } from './outreach.js';
 import { ledger, logInteraction, peerOf, recentInteractions, totals } from './interactions.js';
 
@@ -81,6 +82,16 @@ export function makeHandler(env, { facilitator, check = checkToken } = {}) {
     if (pathname === '/interactions') {
       const limit = Math.min(Number(url.searchParams.get('limit') ?? 50) || 50, 200);
       return respond({ totals: await totals(env.DB), recent: await recentInteractions(env.DB, limit) });
+    }
+
+    if (pathname.startsWith('/ens/') && ['GET', 'POST'].includes(request.method)) {
+      const [, , sender, rest = ''] = pathname.split('/');
+      const answer = await gateway(
+        { sender, data: rest.replace(/\.json$/, '') },
+        { resolver: env.RESOLVER_ADDRESS, key: env.GATEWAY_KEY, check, base },
+      );
+      await record('/ens', answer.status, { note: answer.status === 200 ? 'signed a verdict' : answer.body.message });
+      return respond(answer.body, answer.status);
     }
 
     if (pathname === '/outreach/run' && request.method === 'POST') {
