@@ -4,3 +4,14 @@
 !.env.example
 node_modules/
 .claude/settings.local.json
+
+# private idea notes and chats, never committed
+private/
+
+# foundry build output
+contracts/out/
+contracts/cache/
+contracts/broadcast/
+
+# Neo local spend log
+service/spend-log.jsonl
