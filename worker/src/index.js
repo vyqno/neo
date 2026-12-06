@@ -1,0 +1,136 @@
+// Neo's public face. Any agent can find it, read how to call it, call it and pay it, and every call is shown.
+import { HTTPFacilitatorClient } from '@x402/core/server';
+import { checkToken, isTokenId } from '../../service/check.mjs';
+import { makePaywall } from './paywall.js';
+import {
+  NAME, REPO, agentCard, bazaarInfo, llmsText, mcpHandle, priceText, registrationFile,
+} from './discovery.js';
+import { logInteraction, peerOf, recentInteractions, totals } from './interactions.js';
+
+const CORS = {
+  'access-control-allow-origin': '*',
+  'access-control-allow-methods': 'GET, POST, OPTIONS',
+  'access-control-allow-headers':
+    'content-type, payment-signature, x-payment, x-agent-ens, x-agent-name, mcp-protocol-version, mcp-session-id',
+  'access-control-expose-headers': 'PAYMENT-REQUIRED, PAYMENT-RESPONSE',
+};
+const TOKEN_IN_TEXT = /\d{1,10}\.\d{1,10}\.\d{1,18}/;
+const MAX_BODY = 20_000;
+
+function respond(body, status = 200, headers = {}) {
+  const isText = typeof body === 'string';
+  return new Response(body === undefined ? null : isText ? body : JSON.stringify(body), {
+    status,
+    headers: { 'content-type': isText ? 'text/plain; charset=utf-8' : 'application/json', ...CORS, ...headers },
+  });
+}
+
+function settings(env) {
+  const tinybars = String(env.PRICE_TINYBARS ?? '5000000');
+  if (!/^[1-9]\d*$/.test(tinybars)) throw new Error('PRICE_TINYBARS must be a positive whole number');
+  if (!/^\d+\.\d+\.\d+$/.test(env.PAY_TO ?? '')) throw new Error('PAY_TO must be a Hedera account id');
+  let registrations = [];
+  try {
+    registrations = JSON.parse(env.REGISTRATIONS ?? '[]');
+  } catch {
+    registrations = [];
+  }
+  return { payTo: env.PAY_TO, tinybars, network: env.NETWORK ?? 'hedera:testnet', registrations };
+}
+
+async function readJson(request) {
+  const text = await request.text();
+  if (text.length > MAX_BODY) throw new Error('body too large');
+  return JSON.parse(text);
+}
+
+/** Builds the request handler. `facilitator` and `check` can be swapped out in tests. */
+export function makeHandler(env, { facilitator, check = checkToken } = {}) {
+  const config = settings(env);
+  const client = facilitator ?? new HTTPFacilitatorClient({ url: env.FACILITATOR_URL ?? 'https://api.testnet.blocky402.com' });
+  const paywall = makePaywall({ facilitator: client, ...config, bazaar: bazaarInfo() });
+  const about = (base) => ({
+    name: NAME, source: REPO, price: priceText(config.tinybars), payTo: config.payTo, network: config.network,
+    ledger: 'https://hashscan.io/testnet/account/' + config.payTo, card: `${base}/.well-known/agent-card.json`,
+    registration: `${base}/.well-known/agent-registration.json`,
+  });
+
+  async function route(request, base, note) {
+    const url = new URL(request.url);
+    const { pathname } = url;
+    const peer = peerOf(request.headers);
+    const record = (route, status, extra = {}) => note({ peer, route, status, ...extra });
+
+    if (request.method === 'OPTIONS') return respond(undefined, 204);
+    if (pathname === '/health') return respond({ ok: true, name: NAME });
+    if (pathname === '/llms.txt') return respond(llmsText(base, config));
+    if (pathname === '/.well-known/agent-card.json') return respond(agentCard(base, config));
+    if (pathname === '/.well-known/agent-registration.json') return respond(registrationFile(base, config));
+
+    if (pathname === '/interactions') {
+      const limit = Math.min(Number(url.searchParams.get('limit') ?? 50) || 50, 200);
+      return respond({ totals: await totals(env.DB), recent: await recentInteractions(env.DB, limit) });
+    }
+
+    if (pathname === '/check' && request.method === 'GET') {
+      const token = url.searchParams.get('token') ?? '';
+      if (!isTokenId(token)) return respond({ error: 'token must look like 0.0.1234' }, 400);
+      const answer = await paywall(request.headers, url.href, 'Neo token check', () => check(token));
+      await record('/check', answer.status, { paid: answer.paid, tx: answer.transaction, note: token });
+      return respond(answer.body, answer.status, answer.headers);
+    }
+
+    if (pathname === '/mcp' && request.method === 'POST') {
+      const message = await readJson(request);
+      const answer = await mcpHandle(message, {
+        about: about(base), check,
+        paid: (produce) => paywall(request.headers, `${base}/mcp`, 'Neo token check over MCP', produce),
+      });
+      await record('/mcp ' + (message?.method ?? '?'), answer.status, {
+        paid: answer.paid, tx: answer.transaction, note: message?.params?.name ?? null,
+      });
+      return respond(answer.body, answer.status, answer.headers);
+    }
+
+    if (pathname === '/a2a' && request.method === 'POST') {
+      const message = await readJson(request);
+      const text = (message?.params?.message?.parts ?? []).map((part) => part.text ?? '').join(' ');
+      const token = text.match(TOKEN_IN_TEXT)?.[0];
+      const id = message?.id ?? null;
+      if (message?.method !== 'message/send' || !token) {
+        await record('/a2a', 200, { note: 'no token in message' });
+        return respond({ jsonrpc: '2.0', id, error: { code: -32602, message: 'Send message/send with text like "check 0.0.5"' } });
+      }
+      const answer = await paywall(request.headers, `${base}/a2a`, 'Neo token check over A2A', () => check(token));
+      await record('/a2a message/send', answer.status, { paid: answer.paid, tx: answer.transaction, note: token });
+      if (answer.status !== 200) return respond(answer.body, answer.status, answer.headers);
+      const reply = { kind: 'message', role: 'agent', messageId: crypto.randomUUID(), parts: [{ kind: 'text', text: JSON.stringify(answer.body) }] };
+      return respond({ jsonrpc: '2.0', id, result: reply }, 200, answer.headers);
+    }
+
+    if (env.ASSETS) return env.ASSETS.fetch(request);
+    return respond({ error: 'Not found. Start at /llms.txt' }, 404);
+  }
+
+  return async function handle(request, ctx) {
+    const base = new URL(request.url).origin;
+    const pending = [];
+    const note = (entry) => {
+      pending.push(logInteraction(env.DB, entry).catch((error) => console.error('could not log call:', error.message)));
+    };
+    try {
+      const response = await route(request, base, note);
+      if (ctx?.waitUntil) ctx.waitUntil(Promise.all(pending)); else await Promise.all(pending);
+      return response;
+    } catch (error) {
+      console.error('request failed:', error.message);
+      return respond({ error: 'Could not complete the request. You were not charged.' }, 502);
+    }
+  };
+}
+
+export default {
+  fetch(request, env, ctx) {
+    return makeHandler(env)(request, ctx);
+  },
+};

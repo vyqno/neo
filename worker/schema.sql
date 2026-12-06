@@ -1,0 +1,12 @@
+CREATE TABLE IF NOT EXISTS interactions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  at TEXT NOT NULL,
+  dir TEXT NOT NULL,
+  peer TEXT NOT NULL,
+  route TEXT NOT NULL,
+  status INTEGER NOT NULL,
+  paid INTEGER NOT NULL DEFAULT 0,
+  tx TEXT,
+  note TEXT
+);
+CREATE INDEX IF NOT EXISTS interactions_at ON interactions (at);

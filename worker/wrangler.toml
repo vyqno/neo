@@ -1,0 +1,23 @@
+name = "neo-agent"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[assets]
+directory = "../web"
+binding = "ASSETS"
+run_worker_first = true
+
+[vars]
+PAY_TO = "0.0.11729841"
+PRICE_TINYBARS = "5000000"
+NETWORK = "hedera:testnet"
+FACILITATOR_URL = "https://api.testnet.blocky402.com"
+# filled in after Neo registers in ERC-8004, for example [{"agentId":1,"agentRegistry":"eip155:11155111:0x8004A818BFB912233c491871b3d84c89A494BD9e"}]
+REGISTRATIONS = "[]"
+
+# Replace database_id with the real id from `wrangler d1 create neo-interactions` before deploying.
+[[d1_databases]]
+binding = "DB"
+database_name = "neo-interactions"
+database_id = "00000000-0000-0000-0000-000000000000"

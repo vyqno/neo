@@ -1,0 +1,18 @@
+{
+  "name": "neo-worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Neo's public face: A2A card, MCP, x402-paid token check, ERC-8004 file and a public feed of every call",
+  "scripts": {
+    "test": "node --test test/",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "dependencies": {
+    "@x402/core": "^2.33.0"
+  },
+  "devDependencies": {
+    "wrangler": "^4.171.0"
+  }
+}

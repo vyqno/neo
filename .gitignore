@@ -15,3 +15,6 @@ contracts/broadcast/
 
 # Neo local spend log
 service/spend-log.jsonl
+
+# wrangler local state
+.wrangler/
