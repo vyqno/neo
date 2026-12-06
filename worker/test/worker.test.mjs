@@ -202,10 +202,25 @@ test('the ledger counts only paid inbound calls as income, and says so plainly',
     args: [], bind(...a) { this.args = a; return this; }, async run() {},
     async first() { return { paidIn: 3, paidOut: 0 }; },
   });
-  const handler = makeHandler(env({ DB: db }), { facilitator: fakeFacilitator() });
+  const mirror = async () => Response.json({ transactions: [] });
+  const handler = makeHandler(env({ DB: db }), { facilitator: fakeFacilitator(), fetcher: mirror });
   const books = await (await call(handler, '/ledger')).json();
   assert.equal(books.earnedTinybars, 15_000_000);
+  assert.equal(books.spentTinybars, 0);
   assert.equal(books.selfFunding, true);
-  const empty = makeHandler(env(), { facilitator: fakeFacilitator() });
+  const empty = makeHandler(env(), { facilitator: fakeFacilitator(), fetcher: mirror });
   assert.equal((await (await call(empty, '/ledger')).json()).selfFunding, false);
+});
+
+test('the ledger reads spending from Hedera and ignores network fees', async () => {
+  const account = '0.0.1234567';
+  const mirror = async () => Response.json({ transactions: [{
+    transaction_id: '0.0.1234567-1-1',
+    transfers: [{ account, amount: -100_050_000 }, { account: '0.0.7654321', amount: 100_000_000 }, { account: '0.0.3', amount: 30_000 }, { account: '0.0.98', amount: 20_000 }],
+  }] });
+  const handler = makeHandler(env({ PAY_TO: account }), { facilitator: fakeFacilitator(), fetcher: mirror });
+  const books = await (await call(handler, '/ledger')).json();
+  assert.equal(books.spentTinybars, 100_000_000);
+  assert.equal(books.spentPayments[0].to, '0.0.7654321');
+  assert.equal(books.selfFunding, false);
 });

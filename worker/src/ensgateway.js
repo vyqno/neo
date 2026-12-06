@@ -54,7 +54,7 @@ export function textRecords(token, assessment, base) {
     reasons: (assessment.reasons ?? []).slice(0, 5).join(' | '),
     url: `${base}/check?token=${token}`,
     'agent-endpoint[mcp]': `${base}/mcp`,
-    'agent-context': 'Free headline from Neo. The paid x402 check returns the full report and logs it on Hedera.',
+    'agent-context': 'Free headline from Neo. The paid x402 check returns the full report.',
     'hedera.token': token,
   };
 }

@@ -8,6 +8,7 @@ import {
 import { LABELS, a2aFor, agentCard as agentCardOf, agentRegistration, chainReader, mcpFor, pipeline, readAgent } from './agents.js';
 import { gateway } from './ensgateway.js';
 import { runOutreach } from './outreach.js';
+import { spentOnHedera } from './spend.js';
 import { ledger, logInteraction, peerOf, recentInteractions, totals } from './interactions.js';
 
 const CORS = {
@@ -82,10 +83,12 @@ export function makeHandler(env, { facilitator, check = checkToken, read, fetche
 
     if (pathname === '/ledger') {
       const books = await ledger(env.DB, config.tinybars);
+      const spent = await spentOnHedera(config.payTo, { fetcher }).catch(() => undefined);
+      const spentTinybars = spent?.tinybars ?? null;
       return respond({
-        ...books, network: config.network, account: config.payTo,
-        rule: 'Neo spends only what outside callers have paid it. Earned 0 means it spends 0.',
-        selfFunding: books.earnedTinybars > 0 && books.earnedTinybars >= books.spentTinybars,
+        ...books, spentTinybars, spentPayments: spent?.payments ?? [], network: config.network, account: config.payTo,
+        rule: 'Policy: Neo spends only what outside callers have paid it. Spending is read from Hedera, not from this server. Payments made before that policy existed are listed.',
+        selfFunding: books.earnedTinybars > 0 && spentTinybars !== null && books.earnedTinybars >= spentTinybars,
         proof: 'https://hashscan.io/testnet/account/' + config.payTo,
       });
     }
