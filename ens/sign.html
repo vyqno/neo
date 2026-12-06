@@ -12,7 +12,7 @@
 </head>
 <body>
 <h1>Neo: ENS setup on Sepolia</h1>
-<p>Sign the steps in order with the owner wallet. Nothing sends ETH value.</p>
+<p>Sign the steps in order with the owner wallet. Only steps that say so send Sepolia test ETH.</p>
 <p><button id="connect">Connect wallet</button> <span id="status"></span></p>
 <ol id="steps"></ol>
 <script>
@@ -54,7 +54,7 @@ async function send(step, from, out) {
   await ensureSepolia();
   const [current] = await rpc('eth_accounts');
   if (current.toLowerCase() !== from.toLowerCase()) throw new Error('Switch MetaMask to ' + from);
-  const tx = { from, data: fillData(step.data), value: '0x0' };
+  const tx = { from, data: fillData(step.data), value: step.value || '0x0' };
   if (step.to) tx.to = fillTo(step.to);
   say(out, 'Test-running the transaction...');
   await rpc('eth_call', [tx, 'latest']); // fail early if it would revert

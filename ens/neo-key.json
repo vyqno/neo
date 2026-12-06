@@ -1,0 +1,22 @@
+{
+  "from": "0xc4b02aE9603D3d9CD5653760dbdF337F6c552c0A",
+  "neo": "0x8D9ae4AB06bF776d359C348AD7a6d6c7C8e01fec",
+  "steps": [
+    {
+      "title": "1. Send Neo 1 Sepolia test ETH for gas",
+      "to": "0x8D9ae4AB06bF776d359C348AD7a6d6c7C8e01fec",
+      "value": "0xde0b6b3a7640000",
+      "data": "0x"
+    },
+    {
+      "title": "2. Let Neo edit text records on neo.vyqno.eth (and nothing else)",
+      "to": "0xE393A00274CD3CE6be6F2D6af69F872D8F990ca3",
+      "data": "0x072d5d7700000000000000000000000000000000000000000000000000000000000000100000000000000000000000008d9ae4ab06bf776d359c348ad7a6d6c7c8e01fec"
+    },
+    {
+      "title": "3. Make Neo the operator of NeoSpawner (it can create and retire agents)",
+      "to": "0xc12E696BbAC9a5FC659797F3E305227C9832d87a",
+      "data": "0xb3ab15fb0000000000000000000000008d9ae4ab06bf776d359c348ad7a6d6c7c8e01fec"
+    }
+  ]
+}
