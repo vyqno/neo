@@ -10,7 +10,7 @@ identity, its shop window and its factory for other agents. Built for ETHGlobal 
 
 ## What it does
 
-1. **Ask Neo through ENS, with no API key.** Any ENS-aware app resolving `0-0-<token number>.check.neo.vyqno.eth`
+1. **Ask Neo through ENS, with no API key.** Opening `0-0-11760487.check.neo.vyqno.eth` in the official Sepolia ENS app (sepolia.app.ens.domains) shows the verdict. Clients on the ENSv2 Universal Resolver work; older resolvers return nothing. Any ENS-aware app resolving `0-0-<token number>.check.neo.vyqno.eth`
    gets a free headline verdict for Hedera token `0.0.<number>`, for example "CAUTION: the issuer keeps some control
    over holders", with the reasons and a link to the paid check. The resolver is an ENSIP-10 wildcard that answers
    through CCIP-Read (EIP-3668): a gateway computes the answer from Hedera's mirror node and signs it, and the
@@ -113,7 +113,8 @@ what it did not check (price impact, liquidity, payee name match, contract code)
   Guard signature for the interaction count.
 - **The verdict is a claim by Neo's gateway key**, not something the contract can check against Hedera. The owner can
   rotate the signer. The same key signs the auditor's verdicts.
-- **Agent names expire after 24 hours** unless the owner renews them.
+- **Agent names expire after 24 hours** (the spawner's cap). `node ens/make-renew.mjs && node ens/neo-send.mjs ens/renew.json` has Neo retire and respawn all three for another day, rehearsed on a fork first. It is run by hand, not on a timer.
+- **The ledger's spend is read from Hedera's mirror node.** It shows one early 1 HBAR test payment to `0.0.11060597` that predates the policy of spending only outside earnings, so `selfFunding` is false.
 - **ENSIP-31 `payment-preference`** needs an ERC-7930 address, which has no standard encoding for a Hedera account.
   Payment details are in the `neo.x402` text record instead.
 - **Neo holds two testnet keys with software limits:** a Hedera key for payments (behind Guard) and a Sepolia key
